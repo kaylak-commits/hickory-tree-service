@@ -19,7 +19,7 @@ faqs:
   - q: "Do you remove trees that have already fallen after a storm?"
     a: "Yes. See our [Emergency Storm Damage Tree Removal](/emergency-storm-damage-tree-removal) page for response details."
   - q: "Will you grind the stump at the same time?"
-    a: "Yes, stump grinding is available the same visit as the removal, or on its own for a stump left by another crew."
+    a: "Yes, [stump grinding](https://treeservicenewarknj.com/) is available the same visit as the removal, or on its own for a stump left by another crew."
   - q: "Do you treat tree disease or apply fertilizer?"
     a: "No, that work requires a pesticide applicator license from the state, not a removal crew. We will say so plainly if a tree's problem looks like disease rather than a structural issue that calls for removal."
 ---

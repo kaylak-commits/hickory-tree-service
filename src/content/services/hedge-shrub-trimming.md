@@ -15,7 +15,7 @@ faqs:
   - q: "How much does hedge and shrub trimming cost in Hickory, NC?"
     a: "Pricing depends on the length of hedge or number of shrubs, how overgrown they are, and whether it is a routine visit or a first-time cutback. You get an exact price at the visit."
   - q: "Is this the same as tree trimming?"
-    a: "No, tree trimming covers canopy and structural limb work on an actual tree, and hedge and shrub trimming covers shorter growth, foundation plantings and property-line hedges shaped for form."
+    a: "No, [tree trimming](https://treeservicewyomingmi.com/) covers canopy and structural limb work on an actual tree, and hedge and shrub trimming covers shorter growth, foundation plantings and property-line hedges shaped for form."
   - q: "Can you fix a hedge that has not been trimmed in years?"
     a: "Yes, though a badly overgrown hedge sometimes needs more than one visit spread across a season to bring it back into scale without shocking the plant."
   - q: "Is Tree Service Hickory NC licensed and insured?"

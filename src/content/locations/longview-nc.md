@@ -66,7 +66,7 @@ site once the phone assessment is done.
 
 ## Call for Emergency Tree Removal in Longview Now
 
-Emergency tree removal in Longview runs $2,000 to $20,000, the same as the rest of
+[Emergency tree removal](https://treeserviceperthamboy.com/) in Longview runs $2,000 to $20,000, the same as the rest of
 our service area, with no travel charge added. You get a price before the crew starts
 cutting. Call (828) 522-9430 now, or reach out through our contact page if the
 situation is not urgent.
