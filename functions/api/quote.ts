@@ -26,10 +26,17 @@ const PITCH: RegExp[] = [
   /google (business profile|my business|maps listing)/i, /(promotional|explainer|marketing) video/i, /our videos/i,
   /family office/i, /private equity/i, /business (loan|funding)/i, /line of credit/i, /(backing|investing in|acquir(e|ing)) .{0,30}(contractors|companies|businesses)/i,
   /unsubscribe/i, /your (business|company)'?s? (online|growth|visibility)/i, /\bskool\.com\b/i,
-  /built (a |you a )?(new )?website for your/i, /built your (new )?website/i, /not a homeowner/i, /website companies/i, /your visitors/i,
+  /built (a |you a )?(new )?website for your/i,
+  /partners? with .{0,30}(contractors|companies|businesses)/i, /(grow|growth) going into 20\d\d/i, /without taking any equity/i, /not a pitch/i,
+  /(who'?s|who is) the right person/i, /\bsynergy\b/i, /private group/i, /(youtuber|\d+k subscribers|featured in my (next )?video)/i,
+  /(AI|automat\w+) .{0,40}(automate|automation) (your|their) business/i, /built your (new )?website/i, /not a homeowner/i, /website companies/i, /your visitors/i,
   /(cost estimat(ion|ing)|quantity take[- ]?offs?)/i, /license .{0,40}business data/i,
 ];
 const PITCH_EMAIL = /(seo|marketing|\.mkt|mkt\d*@|websolution|webstudio|websitepreview|leadsend|leads?\.co$|freshlaunched)/i;
+// Cold-outreach senders: first.last@team.<name>.co (also m./mail./go. subdomains on .co)
+const OUTREACH_EMAIL = /@(team|m|mail|go|get|hello|connect)\.[a-z0-9-]+\.co$/i;
+// Numbers that have come back with different names on different sites
+const SPAM_PHONES = new Set(['7163855541','7162140133','7163208457','6076006692','5189090749','9495080277','1201201200','3072076448','8889105515']);
 const THROWAWAY = /@(sigismail|mailchuwee)\.com$/i;               // bot sign-up domains seen on the forms
 const LINK = /(https?:\/\/|www\.|\b[a-z0-9-]{3,}\.(com|net|org|co|io|app|agency|biz|info)\b)/i;
 
@@ -42,6 +49,8 @@ const goodPhone = (p: string) => {
 export function classify(l: { name: string; email: string; phone: string; project: string }): { verdict: 'lead' | 'maybe' | 'junk'; why: string } {
   const body = l.project.replace(/\S+@\S+\.\w+/g, ' ');          // a customer may repeat their own email address
   if (LINK.test(l.name)) return { verdict: 'junk', why: 'link in the name' };
+  if (OUTREACH_EMAIL.test(l.email)) return { verdict: 'junk', why: 'cold-outreach email address' };
+  if (SPAM_PHONES.has(l.phone.replace(/\D/g, '').replace(/^1(?=\d{10}$)/, ''))) return { verdict: 'junk', why: 'phone number used by earlier junk' };
   if (THROWAWAY.test(l.email)) return { verdict: 'junk', why: 'throwaway email domain' };
   const hit = PITCH.find((re) => re.test(body));
   if (hit) return { verdict: 'junk', why: `sales wording: ${body.match(hit)![0]}` };
