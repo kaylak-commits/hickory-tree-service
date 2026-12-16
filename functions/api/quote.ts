@@ -6,14 +6,17 @@
  * Sends FROM the one shared sender domain with Reply-To set to the customer. See RESEND SETUP.md.
  * The form always redirects to /thank-you/ whatever happens: a customer never sees an error page.
  *
- * SPAM FILTER (2026-12-08, Kayla). Every submission is still saved to KV. classify() sorts it:
- *   junk  -> emailed to LEAD_BCC only (the quiet inbox), subject "JUNK"
- *   maybe -> LEAD_TO + LEAD_BCC, subject "MAYBE lead"   (odd phone, no pitch)
- *   lead  -> LEAD_TO + LEAD_BCC, subject "New lead"
- * LEAD_TO is the alert inbox (or the renter). Junk never goes there.
+ * SPAM FILTER (2026-12-16, Kayla). The rr-mail worker (00 NEW SYSTEM/mail) is the one filter. Each submission is posted to
+ * MAIL_WORKER/lead with LEAD_SECRET and the worker answers with the verdict:
+ *   junk  -> the worker writes it to the Junk Sheet. NOTHING here: no KV write, no email (a bot flood cost 120 emails + 240 KV writes on 2026-12-16).
+ *   maybe/lead -> the worker records it in the Notion Calls table; this function saves it to KV and emails LEAD_TO + LEAD_BCC as before
+ *                 (LEAD_TO may be a renter, so the real-lead email stays here).
+ * If the worker is unreachable, classify() below (the 2026-12-08 filter) decides and junk goes to LEAD_BCC only, as before.
+ * TURNSTILE (optional): when TURNSTILE_SECRET is set a submission without a valid token is dropped. The form carries the widget only on sites that have a key.
  */
 interface Env {
   RESEND_API_KEY?: string; LEAD_FROM?: string; LEAD_TO?: string; LEAD_BCC?: string; LEAD_BRAND?: string;
+  MAIL_WORKER?: string; LEAD_SECRET?: string; TURNSTILE_SECRET?: string;
   LEADS?: { put(key: string, value: string): Promise<void> };
 }
 const redirect = (url: string) => new Response(null, { status: 303, headers: { Location: url } });
@@ -36,8 +39,8 @@ const PITCH_EMAIL = /(seo|marketing|\.mkt|mkt\d*@|websolution|webstudio|websitep
 // Cold-outreach senders: first.last@team.<name>.co (also m./mail./go. subdomains on .co)
 const OUTREACH_EMAIL = /@(team|m|mail|go|get|hello|connect)\.[a-z0-9-]+\.co$/i;
 // Numbers that have come back with different names on different sites
-const SPAM_PHONES = new Set(['7163855541','7162140133','7163208457','6076006692','5189090749','9495080277','1201201200','3072076448','8889105515']);
-const THROWAWAY = /@(sigismail|mailchuwee)\.com$/i;               // bot sign-up domains seen on the forms
+const SPAM_PHONES = new Set(['7163855541','7162140133','7163208457','6076006692','5189090749','9495080277','1201201200','3072076448','8889105515','8338466188','9173687952','8057540701','8054002077']);
+const THROWAWAY = /@(sigismail|mailchuwee|zenvobirdteam|jmailservice)\.com$/i;               // bot sign-up domains seen on the forms
 const LINK = /(https?:\/\/|www\.|\b[a-z0-9-]{3,}\.(com|net|org|co|io|app|agency|biz|info)\b)/i;
 
 const goodPhone = (p: string) => {
@@ -64,6 +67,19 @@ export function classify(l: { name: string; email: string; phone: string; projec
 export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const form = await request.formData();
   if (form.get('company')) return redirect('/thank-you/');            // honeypot
+  if (env.TURNSTILE_SECRET) {                                          // human check: no valid token = a bot posting straight to /api/quote
+    const token = String(form.get('cf-turnstile-response') ?? '');
+    if (!token) return redirect('/thank-you/');
+    try {
+      const v = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ secret: env.TURNSTILE_SECRET, response: token, remoteip: request.headers.get('CF-Connecting-IP') || undefined }),
+        signal: AbortSignal.timeout(4000),
+      });
+      const j = (await v.json()) as { success?: boolean };
+      if (j.success === false) return redirect('/thank-you/');
+    } catch (e) { console.error('turnstile check failed, letting the submission through', e); }   // never lose a real lead to our own outage
+  }
   const field = (k: string, max = 300) => String(form.get(k) ?? '').trim().slice(0, max);
   const name = field('name'), email = field('email'), phone = field('phone');
   const project = field('project', 5000), source = field('source'), service = field('service');
@@ -73,8 +89,24 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const brand = env.LEAD_BRAND || host;
   const at = new Date().toISOString();
   const key = `lead:${at}:${crypto.randomUUID().slice(0, 8)}`;
-  // emailcheck.py test sends stay out of the alert inbox.
-  const { verdict, why } = source === 'emailcheck' ? { verdict: 'junk' as const, why: 'automated test' } : classify({ name, email, phone, project });
+  // emailcheck.py test sends stay out of the alert inbox (and out of the worker).
+  let verdict: 'lead' | 'maybe' | 'junk', why: string, viaWorker = false;
+  if (source === 'emailcheck') { verdict = 'junk'; why = 'automated test'; }
+  else {
+    let r: { verdict?: string; why?: string } | null = null;
+    if (env.MAIL_WORKER && env.LEAD_SECRET) {
+      try {
+        const res = await fetch(`${env.MAIL_WORKER.replace(/\/$/, '')}/lead`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json', 'x-lead-secret': env.LEAD_SECRET, 'User-Agent': 'rr-site/1' },
+          body: JSON.stringify({ host, name, email, phone, service, project, source, notify: false }), signal: AbortSignal.timeout(6000),
+        });
+        if (res.ok) r = (await res.json()) as { verdict?: string; why?: string };
+      } catch (e) { console.error('mail worker unreachable, using the local filter', e); }
+    }
+    if (r && (r.verdict === 'junk' || r.verdict === 'maybe' || r.verdict === 'lead')) { verdict = r.verdict; why = r.why || ''; viaWorker = true; }
+    else ({ verdict, why } = classify({ name, email, phone, project }));
+  }
+  if (viaWorker && verdict === 'junk') return redirect('/thank-you/');   // logged to the Junk Sheet by the worker: no KV, no email
   const lead = { at, name, email, phone, service, project, source, host, verdict, why, status: 'pending', error: '' };
   const persist = async () => { if (env.LEADS) { try { await env.LEADS.put(key, JSON.stringify(lead)); } catch (e) { console.error('KV write failed', e); } } };
   await persist();
