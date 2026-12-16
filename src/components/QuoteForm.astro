@@ -19,6 +19,11 @@ const { heading = QUOTE_HEADING, source = 'site' } = Astro.props;
     <input type="email" name="email" placeholder="Email"     aria-label="Email" required />
     <input type="tel"   name="phone" placeholder="Phone No." aria-label="Phone" required />
     <textarea name="project" placeholder="Tell us what the damage looks like, or what needs hanging?" aria-label="Project"></textarea>
+    {import.meta.env.PUBLIC_TURNSTILE_SITEKEY && (<div class="cf-turnstile" data-sitekey={import.meta.env.PUBLIC_TURNSTILE_SITEKEY}></div>)}
     <button class="send" type="submit">Submit →</button>
   </form>
+  {import.meta.env.PUBLIC_TURNSTILE_SITEKEY && (<>
+    <script is:inline>window.rrTsInit=function(){document.querySelectorAll('.cf-turnstile').forEach(function(el){var b=el.closest('form').querySelector('button.send');b.disabled=true;var t=setTimeout(function(){b.disabled=false},10000);turnstile.render(el,{sitekey:el.dataset.sitekey,appearance:'interaction-only',callback:function(){clearTimeout(t);b.disabled=false}})})};</script>
+    <script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=rrTsInit" async defer></script>
+  </>)}
 </div>
